@@ -1220,8 +1220,14 @@ export function indisponibilidadeDoMes(mes) { return chamarRpc("indisponibilidad
 /** Define o prazo do mês e (avisar) avisa as voluntárias; resultado = quantas foram avisadas. */
 export function pedirIndisponibilidade(mes, prazo, avisar = true) { return chamarRpc("pedir_indisponibilidade", { p_mes: mes, p_prazo: prazo, p_avisar: avisar }); }
 export function minhaEscala() { return chamarRpc("minha_escala", {}); }
-/** resposta: "ciente" | "recusado" */
-export function responderEscala(item, resposta) { return chamarRpc("responder_escala", { p_item: item, p_resposta: resposta }); }
+/** resposta: "ciente" | "recusado" (recusado exige motivo e só vale até 5 dias antes do culto) */
+export function responderEscala(item, resposta, motivo = null) {
+  return chamarRpc("responder_escala", { p_item: item, p_resposta: resposta, p_motivo: motivo });
+}
+/** Liderança: quem ainda não deu Ciente nos próximos dias → { dias_prazo, itens } */
+export function confirmacoesPendentes(dias = 14) { return chamarRpc("confirmacoes_pendentes", { p_dias: dias }); }
+/** Liderança: desistências (com motivo) dos últimos dias */
+export function historicoDesistencias(dias = 90) { return chamarRpc("historico_desistencias", { p_dias: dias }); }
 export function pegarVaga(item) { return chamarRpc("pegar_vaga", { p_item: item }); }
 export function minhaIndisponibilidade(mes) { return chamarRpc("minha_indisponibilidade", { p_mes: mes }); }
 /** teto: vezes que pode servir no mês (0 = não pode no mês; null = o de sempre). */

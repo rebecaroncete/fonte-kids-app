@@ -20,5 +20,5 @@ export const CONFIG = {
 
   nomeApp: "Fonte Kids",
   // Ao mudar a versão, mude também VERSAO em sw.js (o mesmo número).
-  versao: "0.29.0 (WhatsApp na gestão de logins e corrigir dados no check-in)",
+  versao: "0.30.0 (escala: prazos de 5 dias, motivo da desistência, confirmação do Quero e Falta dar Ciente)",
 };
