@@ -128,7 +128,20 @@ export async function render(alvo) {
   // Escala (Fase 6)
   if (escala?.ok) {
     const { minhas = [], pedidos = [] } = escala.resultado || {};
-    const prox = minhas.find((m) => !m.cancelado);
+    // escalas sem "Ciente": um aviso para cada uma (vermelho se o prazo já passou)
+    const semCiente = minhas.filter((m) => !m.cancelado && m.resposta !== "ciente");
+    for (const m of semCiente) {
+      const dia = `${m.data.slice(8, 10)}/${m.data.slice(5, 7)}`;
+      const prazo = m.prazo ? `${m.prazo.slice(8, 10)}/${m.prazo.slice(5, 7)}` : null;
+      const vencido = !!m.prazo_vencido;
+      partes.push(el("section", { class: vencido ? "cartao cartao--perigo cartao--compacto" : "cartao cartao--atencao cartao--compacto" },
+        el("span", { class: "numero__icone" }, icone("calendario")),
+        el("div", { class: "flex-1" }, el("strong", { text: `Você ainda não confirmou sua escala do dia ${dia}` }), el("br"),
+          el("span", { class: vencido ? "texto-perigo" : "suave",
+            text: vencido ? `O prazo era até ${prazo}. Confirme agora.` : `${m.hora} · ${m.sala}${prazo ? ` · confirme até ${prazo}` : ""}` })),
+        el("a", { class: "botao botao--primario botao--pequeno", href: "#/minha-escala", text: "Confirmar" })));
+    }
+    const prox = semCiente.length ? null : minhas.find((m) => !m.cancelado);
     if (prox) {
       const dia = new Date(`${prox.data}T12:00:00`).toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "short", day: "2-digit", month: "2-digit" });
       const ciente = prox.resposta === "ciente";

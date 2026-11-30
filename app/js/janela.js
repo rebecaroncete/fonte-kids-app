@@ -22,16 +22,21 @@ export function campo(rotulo, entrada, ajuda) {
 
 /**
  * Abre a janelinha.
- * opcoes: { titulo, conteudo: [nós], textoSalvar, perigo, aoSalvar: async () => null | "erro", sucesso }
+ * opcoes: { titulo, conteudo: [nós], textoSalvar, perigo, aoSalvar: async () => null | "erro", sucesso,
+ *            semCancelar, confirmacaoSegura }
+ * confirmacaoSegura: o foco fica em "Cancelar" e o botão de confirmar só
+ * funciona depois de 1,5 s (evita confirmar sem querer com um toque duplo).
+ * semCancelar: só um botão (janela de aviso).
  */
-export function abrirJanela({ titulo, conteudo = [], textoSalvar = "Salvar", perigo = false, aoSalvar, sucesso }) {
+export function abrirJanela({ titulo, conteudo = [], textoSalvar = "Salvar", perigo = false, aoSalvar, sucesso,
+  semCancelar = false, confirmacaoSegura = false }) {
   document.querySelector("dialog.janela")?.remove();
   const caixaErro = el("div", {});
   const salvar = el("button", { class: perigo ? "botao botao--perigo" : "botao", type: "submit", text: textoSalvar });
   const cancelar = el("button", { class: "botao botao--pequeno", type: "button", text: "Cancelar" });
   const form = el("form", { novalidate: true },
     el("h2", { text: titulo }), ...conteudo, caixaErro,
-    el("div", { class: "linha" }, salvar, cancelar));
+    el("div", { class: "linha" }, salvar, semCancelar ? null : cancelar));
   const janela = el("dialog", { class: "janela", "aria-label": titulo }, form);
 
   const fechar = () => { if (janela.open) janela.close(); janela.remove(); };
@@ -59,7 +64,13 @@ export function abrirJanela({ titulo, conteudo = [], textoSalvar = "Salvar", per
 
   document.body.append(janela);
   janela.showModal();
-  form.querySelector("input, select, textarea, button")?.focus();
+  if (confirmacaoSegura) {
+    salvar.disabled = true;
+    cancelar.focus();
+    setTimeout(() => { if (janela.open && salvar.textContent === textoSalvar) salvar.disabled = false; }, 1500);
+  } else {
+    form.querySelector("input, select, textarea, button")?.focus();
+  }
   return janela;
 }
 

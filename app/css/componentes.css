@@ -173,6 +173,8 @@ body.com-barra:has(.faixa-fixa--versao) .toasts { bottom: calc(150px + env(safe-
 .etiqueta--sucesso { background: var(--sucesso-claro); border-color: #bfe3cc; color: #17663a; }
 /* Alergia/cuidados: vermelha, sempre no topo da ficha */
 .etiqueta--alergia { background: var(--erro-claro); border-color: var(--erro-borda); color: var(--erro); }
+/* Escala: prazo do Ciente vencido */
+.etiqueta--perigo { background: var(--erro-claro); border-color: var(--erro-borda); color: var(--erro); }
 .etiqueta .icone-linha { width: 14px; height: 14px; }
 
 .lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e2); }
@@ -436,6 +438,8 @@ a.item-compacto:hover { background: var(--fundo); }
 
 /* Cartão de destaque (algo a completar) */
 .cartao--atencao { background: var(--amarelo-claro); border-color: var(--amarelo-borda); }
+.cartao--perigo { background: var(--erro-claro); border-color: var(--erro-borda); }
+.texto-perigo { color: var(--erro); font-weight: 700; }
 .cartao--compacto { padding: var(--e3) var(--e4); display: flex; align-items: center; gap: var(--e3); }
 .cartao--compacto > .numero__icone { background: var(--amarelo); color: var(--texto); }
 

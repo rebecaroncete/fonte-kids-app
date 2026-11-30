@@ -14,6 +14,10 @@
 // Fase 9: "Imagem da escala" (escala publicada): cartões por culto num PNG
 // feito no aparelho, para compartilhar no grupo ou baixar.
 // Sem telefones aqui: os lembretes ficam em #/lembretes-escala.
+// 30/11/2026 (liderança): seção "Falta dar Ciente" (próximos 14 dias; alerta
+// para quem serve em até 1 semana e vermelho depois do prazo de 5 dias),
+// com WhatsApp pronto para cobrar, e "Histórico de desistências" (motivos).
+// #/escala?desistencias=1 abre o histórico (link da notificação).
 // =====================================================================
 import { el, montar, aviso, carregando, menuAcoes, toast } from "../ui.js";
 import { icone } from "../icones.js";
@@ -25,6 +29,7 @@ import {
   meuPerfil, escalaDoMes, configurarEscala, definirVagasCulto, gerarRascunho, candidatasVaga, trocarVaga,
   adicionarVaga, removerVaga, publicarEscala, regrasEscalaAtuais, definirRegrasEscala, voluntariasEscala,
   definirTetoVoluntaria, indisponibilidadeDoMes, pedirIndisponibilidade, listarSalas, definirSalasDia, cancelarCulto,
+  confirmacoesPendentes, historicoDesistencias,
 } from "../supabase.js";
 
 export const layout = "padrao";
@@ -41,6 +46,8 @@ let alvoTela = null;
 let mes = "";          // "YYYY-MM-01"
 let dados = null;      // resultado de escala_do_mes
 let soVazias = false;
+let ehLider = false;   // papel de liderança (para a seção "Falta dar Ciente")
+const DIAS_PENDENTES = 14;
 
 const param = (nome) => new URLSearchParams(location.hash.split("?")[1] || "").get(nome);
 const isoHoje = () => new Date().toLocaleDateString("en-CA", { timeZone: FUSO });
@@ -75,22 +82,26 @@ export async function render(alvo) {
     return;
   }
   const lider = perfil.temPapel("admin", "pastor", "lider");
+  ehLider = lider;
   const pedido = param("mes");
   const valido = /^\d{4}-\d{2}$/.test(pedido || "") ? pedido : null;
   // liderança monta o próximo mês; a equipe quer ver o mês atual
   mes = `${valido || (lider ? somarMes(mesHoje(), 1) : mesHoje())}-01`;
   await desenhar();
+  if (lider && param("desistencias") === "1") janelaDesistencias();
 }
 
 async function desenhar() {
-  const r = await escalaDoMes(mes);
+  const [r, rp] = await Promise.all([escalaDoMes(mes), ehLider ? confirmacoesPendentes(DIAS_PENDENTES) : null]);
   if (!alvoTela?.isConnected) return;
   if (!r.ok) { montar(alvoTela, el("h1", { text: titulo }), escolherMes(false), aviso("erro", r.erro)); return; }
   dados = r.resultado;
   const lider = !!dados.pode_editar;
   const esc = dados.escala;
 
-  const partes = [el("h1", { text: titulo }), escolherMes(lider)];
+  const partes = [el("h1", { text: titulo })];
+  if (rp) partes.push(rp.ok ? secaoPendentes(rp.resultado || {}) : aviso("erro", rp.erro));
+  partes.push(escolherMes(lider));
 
   if (!esc) {
     partes.push(lider
@@ -171,6 +182,7 @@ function resumo(lider) {
     { texto: "Regras da escala", acao: janelaRegras },
     { texto: "Teto por voluntária", acao: janelaTetos },
     { texto: "Indisponibilidade do mês", acao: janelaIndisponibilidade },
+    { texto: "Histórico de desistências", acao: janelaDesistencias },
   ], "Mais ações da escala") : null;
 
   return el("section", { class: "cartao mt-3" },
@@ -181,6 +193,86 @@ function resumo(lider) {
       menu),
     linhas.map((t) => el("p", { class: "suave sem-margem mt-1", text: t })),
     acoes.length ? el("div", { class: "linha acoes-cartao" }, acoes) : null);
+}
+
+// ---------- Falta dar Ciente (liderança) ----------
+
+const DIAS_PRAZO = 5;
+function menosDias(iso, n) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+}
+/** Passou do prazo de 5 dias antes do culto? (culto no dia 7 → prazo dia 2) */
+const prazoVencido = (dataCulto) => isoHoje() > menosDias(dataCulto, DIAS_PRAZO);
+const primeiroNome = (nome) => String(nome || "").trim().split(/\s+/)[0];
+
+function secaoPendentes(res) {
+  const itens = res.itens || [];
+  const semana = itens.filter((p) => p.faltam_dias <= 7);
+  const titulo = el("div", { class: "secao-titulo" }, el("h2", { text: "Falta dar Ciente" }),
+    el("button", { class: "botao botao--texto botao--pequeno", type: "button", onclick: janelaDesistencias, text: "Desistências" }));
+  if (!itens.length) {
+    return el("section", { class: "secao-lista" }, titulo,
+      el("p", { class: "suave", text: `Todas as voluntárias dos próximos ${DIAS_PENDENTES} dias já deram Ciente. 🎉` }));
+  }
+  const vencidas = itens.filter((p) => p.prazo_vencido).length;
+  return el("section", { class: "secao-lista" }, titulo,
+    semana.length
+      ? aviso(vencidas ? "erro" : "atencao", `${semana.length} ${semana.length === 1 ? "voluntária serve" : "voluntárias servem"} em até 1 semana e ainda não ${semana.length === 1 ? "clicou" : "clicaram"} em Ciente${vencidas ? ` (${vencidas} com o prazo vencido)` : ""}.`)
+      : null,
+    el("p", { class: "resumo-lista", text: `Próximos ${DIAS_PENDENTES} dias · prazo do Ciente: ${res.dias_prazo || DIAS_PRAZO} dias antes do culto. Toque no botão verde para cobrar pelo WhatsApp.` }),
+    el("ul", { class: "lista-compacta" }, itens.map(itemPendente)));
+}
+
+function itemPendente(p) {
+  const funcao = FUNCOES[p.funcao] || p.funcao;
+  const tel = String(p.telefone || "").replace(/\D/g, "");
+  const texto = p.prazo_vencido
+    ? `Oi, ${primeiroNome(p.nome)}! Paz do Senhor! 💙\nVocê está escalada no Fonte Kids em ${ddmm(p.data)} às ${p.hora} (${p.sala} · ${funcao}) e ainda não confirmou no app. O prazo era até ${ddmm(p.prazo)}.\nPor favor, abra o app e toque em *Ciente* assim que puder. Se tiver algum imprevisto, me avise. Obrigada!`
+    : `Oi, ${primeiroNome(p.nome)}! Paz do Senhor! 💙\nVocê está escalada no Fonte Kids em ${ddmm(p.data)} às ${p.hora} (${p.sala} · ${funcao}) e ainda não confirmou no app.\nPor favor, abra o app e toque em *Ciente* até ${ddmm(p.prazo)}. Obrigada!`;
+  const etiqueta = p.prazo_vencido
+    ? el("span", { class: "etiqueta etiqueta--perigo", text: "Prazo vencido" })
+    : p.faltam_dias <= 7 ? el("span", { class: "etiqueta etiqueta--laranja", text: `Até ${ddmm(p.prazo)}` })
+      : el("span", { class: "etiqueta etiqueta--neutra", text: `Até ${ddmm(p.prazo)}` });
+  return el("li", {}, el("div", { class: "item-compacto" },
+    el("span", { class: "item-compacto__texto" },
+      el("span", { class: p.prazo_vencido ? "item-compacto__nome texto-perigo" : "item-compacto__nome", text: p.nome }),
+      el("span", { class: "item-compacto__linha", text: `${dataBr(p.data)} · ${p.hora} · ${p.funcao === "lider_culto" ? funcao : `${p.sala} · ${funcao}`}` })),
+    el("span", { class: "item-compacto__etiquetas" }, etiqueta),
+    /^55[1-9][0-9]9?[0-9]{8}$/.test(tel)
+      ? el("a", { class: "botao-icone botao-icone--whatsapp", href: `https://wa.me/${tel}?text=${encodeURIComponent(texto)}`,
+          target: "_blank", rel: "noopener noreferrer", "aria-label": `Cobrar o Ciente de ${p.nome} no WhatsApp` }, icone("conversa"))
+      : el("span", { class: "suave", text: "Sem WhatsApp" })));
+}
+
+async function janelaDesistencias() {
+  const r = await historicoDesistencias(90);
+  if (!r.ok) { toast("erro", r.erro); return; }
+  const lista = r.resultado || [];
+  const quando = (ts) => new Date(ts).toLocaleString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  abrirJanela({
+    titulo: "Histórico de desistências",
+    textoSalvar: "Fechar",
+    semCancelar: true,
+    conteudo: [
+      el("p", { class: "suave", text: "Últimos 90 dias, da mais recente para a mais antiga." }),
+      lista.length
+        ? el("ul", { class: "lista-compacta" }, lista.map((d) => el("li", {}, el("div", { class: "item-compacto" },
+            el("span", { class: "item-compacto__texto" },
+              el("span", { class: "item-compacto__nome", text: d.nome || "Voluntária" }),
+              el("span", { class: "item-compacto__linha", text: [`Culto ${dataBr(d.data)} · ${d.hora}`, d.sala,
+                d.funcao ? FUNCOES[d.funcao] || d.funcao : null].filter(Boolean).join(" · ") }),
+              el("span", { class: "item-compacto__linha", text: `Motivo: ${d.motivo || "(não informado – antes desta versão)"}` }),
+              el("span", { class: "item-compacto__linha suave", text: [`Desistiu em ${quando(d.em)}`,
+                d.faltavam_dias != null ? `faltavam ${d.faltavam_dias} dias` : null].filter(Boolean).join(" · ") })),
+            el("span", { class: "item-compacto__etiquetas" }, d.preenchida
+              ? el("span", { class: "etiqueta etiqueta--sucesso", text: "Já preenchida" })
+              : el("span", { class: "etiqueta etiqueta--laranja", text: "Vaga aberta" }))))))
+        : el("p", { text: "Nenhuma desistência nos últimos 90 dias." }),
+    ],
+    aoSalvar: async () => null,
+  });
 }
 
 // ---------- Cultos e vagas ----------
@@ -223,7 +315,10 @@ function itemVaga(i, c, lider) {
     i.minha ? el("span", { class: "etiqueta etiqueta--azul", text: "Você" }) : null,
     i.cobrindo_lider ? el("span", { class: "etiqueta etiqueta--laranja", text: "Cobrindo professora" }) : null,
     publicada && i.nome && i.resposta === "ciente" ? el("span", { class: "etiqueta etiqueta--sucesso", text: "Ciente" }) : null,
-    publicada && i.voluntaria_id && i.resposta !== "ciente" ? el("span", { class: "etiqueta etiqueta--neutra", text: "Aguardando" }) : null,
+    publicada && i.voluntaria_id && i.resposta !== "ciente"
+      ? (prazoVencido(c.data) ? el("span", { class: "etiqueta etiqueta--perigo", text: "Sem Ciente" })
+          : el("span", { class: "etiqueta etiqueta--neutra", text: "Aguardando" }))
+      : null,
   ].filter(Boolean);
   const funcao = FUNCOES[i.funcao] || i.funcao;
   return el("li", {}, el("div", { class: "item-compacto" },
