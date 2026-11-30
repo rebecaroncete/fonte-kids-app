@@ -9,7 +9,8 @@
 //     a liderança); depois do prazo, só falando com a liderança. Aviso no
 //     topo de cada escala ainda sem Ciente.
 //   • Vagas abertas da escala publicada: "Quero esta vaga" (com
-//     confirmação; travada se ela já serve naquele dia).
+//     confirmação; travada se ela já serve naquele culto — manhã e noite
+//     do mesmo dia pode).
 //   • Indisponibilidade dos meses em que a liderança pediu (até publicar):
 //     só os cultos preferidos dela e quantas vezes pode servir no mês.
 //   • Fase 8: "Minhas preferências" (faixas de idade e cultos preferidos).
@@ -139,9 +140,9 @@ function itemAberto(a) {
   return el("li", {}, el("div", { class: "item-compacto" },
     el("span", { class: "item-compacto__texto" },
       el("span", { class: "item-compacto__nome", text: `${dataBr(a.data)} · ${a.hora}` }),
-      el("span", { class: "item-compacto__linha", text: a.dia_ocupado ? `${a.sala} · ${funcao} · você já serve neste dia` : `${a.sala} · ${funcao}` })),
-    a.dia_ocupado
-      ? el("span", { class: "item-compacto__etiquetas" }, el("span", { class: "etiqueta etiqueta--neutra", text: "Já escalada no dia" }))
+      el("span", { class: "item-compacto__linha", text: a.culto_ocupado ? `${a.sala} · ${funcao} · você já serve neste culto` : `${a.sala} · ${funcao}` })),
+    a.culto_ocupado
+      ? el("span", { class: "item-compacto__etiquetas" }, el("span", { class: "etiqueta etiqueta--neutra", text: "Já escalada neste culto" }))
       : el("button", { class: "botao botao--secundario botao--pequeno", type: "button", onclick: () => quero(a) }, "Quero")));
 }
 

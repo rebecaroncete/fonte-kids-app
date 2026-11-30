@@ -20,5 +20,5 @@ export const CONFIG = {
 
   nomeApp: "Fonte Kids",
   // Ao mudar a versão, mude também VERSAO em sw.js (o mesmo número).
-  versao: "0.30.0 (escala: prazos de 5 dias, motivo da desistência, confirmação do Quero e Falta dar Ciente)",
+  versao: "0.30.1 (escala: pode servir manhã e noite no mesmo dia; trava só no mesmo culto)",
 };
